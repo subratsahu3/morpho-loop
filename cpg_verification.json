@@ -1,0 +1,52 @@
+{
+  "nominal_12_nodes": {
+    "nodes_total": 12,
+    "nodes_alive": 12,
+    "r_initial": 0.2387,
+    "r_before_fault": null,
+    "r_min_after_fault": null,
+    "r_final": 1.0,
+    "recovery_time_s": null,
+    "passed": true
+  },
+  "single_fault_node_3": {
+    "nodes_total": 12,
+    "nodes_alive": 11,
+    "r_initial": 0.2387,
+    "r_before_fault": 0.8993,
+    "r_min_after_fault": 0.942,
+    "r_final": 1.0,
+    "recovery_time_s": 0.02,
+    "passed": true
+  },
+  "adjacent_double_fault_3_4": {
+    "nodes_total": 12,
+    "nodes_alive": 10,
+    "r_initial": 0.2387,
+    "r_before_fault": 0.8909,
+    "r_min_after_fault": 0.9351,
+    "r_final": 1.0,
+    "recovery_time_s": 0.02,
+    "passed": true
+  },
+  "opposite_double_fault_2_8": {
+    "nodes_total": 12,
+    "nodes_alive": 10,
+    "r_initial": 0.2387,
+    "r_before_fault": 0.8909,
+    "r_min_after_fault": 0.9428,
+    "r_final": 1.0,
+    "recovery_time_s": 0.02,
+    "passed": true
+  },
+  "triple_fault_1_5_9": {
+    "nodes_total": 12,
+    "nodes_alive": 9,
+    "r_initial": 0.2387,
+    "r_before_fault": 0.8878,
+    "r_min_after_fault": 0.9411,
+    "r_final": 1.0,
+    "recovery_time_s": 0.02,
+    "passed": true
+  }
+}

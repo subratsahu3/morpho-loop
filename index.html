@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MORPHO-LOOP v2.0 — Swarm Tensegrity Soft Robot Simulator</title>
+<style>
+  :root {
+    --bg: #070b12;
+    --panel: rgba(10, 17, 29, 0.90);
+    --border: rgba(82, 130, 190, 0.28);
+    --accent: #38bdf8;
+    --accent2: #22d3ee;
+    --ok: #34d399;
+    --warn: #f59e0b;
+    --danger: #f43f5e;
+    --text: #e2e8f0;
+    --muted: #7c93b2;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: var(--sans); overflow: hidden;
+    user-select: none;
+  }
+  #app {
+    display: grid;
+    grid-template-columns: 1fr 336px;
+    grid-template-rows: 52px 1fr;
+    width: 100%; height: 100%;
+  }
+  header {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 14px;
+    background: rgba(8, 13, 22, 0.97);
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.45), inset 0 0 8px rgba(34, 211, 238, 0.35);
+    display: grid; place-items: center;
+    font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--accent2);
+  }
+  .title { font-size: 15px; font-weight: 700; letter-spacing: 0.08em; }
+  .subtitle { font-size: 10px; color: var(--muted); font-family: var(--mono); }
+  .top-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .badge {
+    font-family: var(--mono); font-size: 11px; padding: 3px 8px;
+    border-radius: 999px; border: 1px solid var(--border);
+    background: rgba(56, 189, 248, 0.08); color: var(--accent);
+  }
+  .badge.ok { color: var(--ok); border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.08); }
+  .badge.warn { color: var(--warn); border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.08); }
+  .badge.danger { color: var(--danger); border-color: rgba(244, 63, 94, 0.35); background: rgba(244, 63, 94, 0.08); }
+  .badge.score { color: #fbbf24; border-color: rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.1); }
+
+  #stage { position: relative; overflow: hidden; background: #070c14; }
+  canvas#sim { display: block; width: 100%; height: 100%; cursor: grab; }
+  canvas#sim:active { cursor: grabbing; }
+
+  .hud-overlay {
+    position: absolute; left: 14px; top: 14px;
+    display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+  }
+  .hud-pill {
+    font-family: var(--mono); font-size: 11px;
+    padding: 5px 10px; border-radius: 6px;
+    background: rgba(7, 12, 20, 0.78);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(6px);
+    color: var(--text);
+  }
+  .hud-pill span { color: var(--muted); }
+  .hud-hint {
+    position: absolute; left: 14px; bottom: 12px;
+    font-family: var(--mono); font-size: 11px;
+    color: var(--muted); pointer-events: none;
+    background: rgba(7, 12, 20, 0.74);
+    padding: 5px 10px; border-radius: 6px;
+    border: 1px solid rgba(82, 130, 190, 0.2);
+  }
+  .hud-hint b { color: var(--accent2); font-weight: 600; }
+
+  aside {
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    padding: 11px;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 9px;
+  }
+  .card {
+    background: rgba(15, 24, 39, 0.74);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 10px;
+  }
+  .card-title {
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 7px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .btn-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+  .btn-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  button {
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+    padding: 5px 7px; border-radius: 6px;
+    border: 1px solid var(--border);
+    background: rgba(20, 32, 52, 0.74);
+    color: var(--text); cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  button:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.16); }
+  button.active {
+    border-color: var(--accent2);
+    background: rgba(34, 211, 238, 0.24);
+    color: #fff;
+    box-shadow: 0 0 10px rgba(34, 211, 238, 0.26);
+  }
+  button.danger:hover { border-color: var(--danger); background: rgba(244, 63, 94, 0.18); color: #fecdd3; }
+  button.ok:hover { border-color: var(--ok); background: rgba(52, 211, 153, 0.18); color: #a7f3d0; }
+  button.jump { border-color: rgba(251, 191, 36, 0.45); color: #fde68a; background: rgba(245, 158, 11, 0.12); }
+  button.jump:hover { background: rgba(245, 158, 11, 0.25); }
+
+  .slider-row {
+    display: grid; grid-template-columns: 92px 1fr 38px;
+    align-items: center; gap: 6px;
+    margin-bottom: 5px; font-family: var(--mono); font-size: 11px;
+  }
+  .slider-row:last-child { margin-bottom: 0; }
+  .slider-row label { color: var(--muted); }
+  .slider-row output { text-align: right; color: var(--accent2); }
+  input[type="range"] { width: 100%; accent-color: var(--accent); height: 4px; cursor: pointer; }
+
+  .scopes { display: grid; grid-template-columns: 106px 1fr; gap: 8px; align-items: center; }
+  canvas#phaseCanvas, canvas#sparkCanvas {
+    background: rgba(5, 9, 16, 0.85);
+    border: 1px solid rgba(82, 130, 190, 0.22);
+    border-radius: 6px; display: block;
+  }
+  .legend {
+    display: flex; gap: 10px; font-family: var(--mono); font-size: 10px;
+    color: var(--muted); margin-top: 5px;
+  }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+    margin-top: 5px;
+  }
+  .toggle-row input { accent-color: var(--accent); cursor: pointer; }
+
+  @media (max-width: 920px) {
+    #app { grid-template-columns: 1fr; grid-template-rows: 52px 58vh 1fr; }
+    aside { border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <div class="logo">ML2</div>
+      <div>
+        <div class="title">MORPHO-LOOP <span style="color:var(--accent);font-size:11px">v2.0</span></div>
+        <div class="subtitle">Swarm Tensegrity Soft Robot · Zero-Camera CPG · Live Hardware Export</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="badgeScore" class="badge score">SCORE: 0</span>
+      <span id="badgeMode" class="badge">MODE: AUTO</span>
+      <span id="badgeSync" class="badge ok">SYNC R=1.00</span>
+      <span id="badgeNodes" class="badge ok">NODES: 12/12</span>
+      <button id="btnAudio" title="Toggle Audio SFX">SFX: ON</button>
+      <button id="btnPause" title="Space">PAUSE</button>
+      <button id="btnReset" title="R">RESET</button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <canvas id="sim"></canvas>
+    <div class="hud-overlay">
+      <div class="hud-pill"><span>GAIT:</span> <b id="hudGait">ROLL</b> &nbsp;|&nbsp; <span>SPEED:</span> <b id="hudSpeed">0.0</b> m/s &nbsp;|&nbsp; <span>DIST:</span> <b id="hudDist">0.0</b> m &nbsp;|&nbsp; <span>SWARM:</span> <b id="hudSwarm">1</b></div>
+      <div class="hud-pill"><span>SENSE:</span> <b id="hudSense">CLEAR</b> &nbsp;|&nbsp; <span>CONTACTS:</span> <b id="hudContacts">0</b> &nbsp;|&nbsp; <span>ENERGY:</span> <b id="hudEnergy">0</b> J</div>
+    </div>
+    <div class="hud-hint">
+      <b>Click node</b>: sever/heal &nbsp;·&nbsp;
+      <b>Drag</b>: pull/fling &nbsp;·&nbsp;
+      <b>J</b>: spring-hop &nbsp;·&nbsp;
+      <b>Space</b>: pause &nbsp;·&nbsp; <b>R</b>: reset
+    </div>
+  </main>
+
+  <aside>
+    <div class="card">
+      <div class="card-title"><span>Morphology &amp; Swarm</span><span style="color:var(--accent)">CPG Phase Control</span></div>
+      <div class="btn-grid cols-3" id="gaitBtns">
+        <button data-gait="AUTO" class="active">AUTO</button>
+        <button data-gait="ROLL">ROLL</button>
+        <button data-gait="CRAWL">CRAWL</button>
+        <button data-gait="BRIDGE">BRIDGE</button>
+        <button data-gait="GRASP">GRASP</button>
+        <button data-gait="IDLE">REST</button>
+      </div>
+      <div class="btn-grid cols-3" style="margin-top:6px" id="swarmBtns">
+        <button data-count="1" class="active">1 BOT</button>
+        <button data-count="2">2 SWARM</button>
+        <button data-count="3">3 SWARM</button>
+      </div>
+      <div class="toggle-row">
+        <label for="chkHub">Internal Tensegrity Hub</label>
+        <input type="checkbox" id="chkHub" checked />
+      </div>
+      <div class="toggle-row">
+        <label for="chkVectors">Force Arrows &amp; Particle Trails</label>
+        <input type="checkbox" id="chkVectors" checked />
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Terrain Biome Preset</span><span id="lblBiome" style="color:var(--accent2)">Blueprint</span></div>
+      <div class="btn-grid cols-3" id="terrainBtns">
+        <button data-terrain="course" class="active">Course</button>
+        <button data-terrain="mars">Mars</button>
+        <button data-terrain="stairs">Stairs</button>
+        <button data-terrain="tunnel">Tunnel</button>
+        <button data-terrain="chasm">Chasm</button>
+        <button data-terrain="payload">Payload</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Actions &amp; Fault Injection</span><span>Live Chaos</span></div>
+      <div class="btn-grid">
+        <button id="btnJump" class="jump">SPRING HOP (J)</button>
+        <button id="btnCrate">DROP CRATE</button>
+        <button id="btnFault" class="danger">SEVER RANDOM</button>
+        <button id="btnHeal" class="ok">HEAL ALL</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Actuator &amp; CPG Parameters</span></div>
+      <div class="slider-row">
+        <label>Wave Speed ω</label>
+        <input id="slOmega" type="range" min="-10" max="10" step="0.2" value="4.8" />
+        <output id="outOmega">4.8</output>
+      </div>
+      <div class="slider-row">
+        <label>Coupling K</label>
+        <input id="slK" type="range" min="0" max="12" step="0.2" value="5.5" />
+        <output id="outK">5.5</output>
+      </div>
+      <div class="slider-row">
+        <label>Muscle Gain</label>
+        <input id="slGain" type="range" min="0" max="0.55" step="0.01" value="0.28" />
+        <output id="outGain">0.28</output>
+      </div>
+      <div class="slider-row">
+        <label>Pressure P</label>
+        <input id="slPressure" type="range" min="0.2" max="2.4" step="0.05" value="1.18" />
+        <output id="outPressure">1.18</output>
+      </div>
+      <div class="slider-row">
+        <label>Gravity g</label>
+        <input id="slGravity" type="range" min="0" max="2.0" step="0.05" value="1.0" />
+        <output id="outGravity">1.0</output>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Kuramoto CPG Telemetry</span><span id="lblSync">R = 1.00</span></div>
+      <div class="scopes">
+        <canvas id="phaseCanvas" width="106" height="106"></canvas>
+        <canvas id="sparkCanvas" width="186" height="106"></canvas>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:#38bdf8"></i>Order R</span>
+        <span><i class="dot" style="background:#34d399"></i>Strain</span>
+        <span><i class="dot" style="background:#f43f5e"></i>Faulted</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Hardware &amp; Sim Export</span><span>Real Files</span></div>
+      <div class="btn-grid cols-3">
+        <button id="btnExpEsp" title="Download ESP32-S3 ESP-NOW firmware">ESP32 .INO</button>
+        <button id="btnExpMj" title="Download 3D MuJoCo MJCF model">MuJoCo .XML</button>
+        <button id="btnExpJson" title="Download live telemetry JSON">JSON SNAP</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const N = 12;
+  const BASE_RADIUS = 54;
+  const PIXELS_PER_METER = 60;
+  const DT = 1 / 120;
+  const SUBSTEPS = 2;
+  const NODE_RADIUS = 7.2;
+
+  const BIOMES = {
+    course:  { name: 'Blueprint',  bgTop: '#08111e', bgBot: '#05080f', grid: 'rgba(56,189,248,0.06)',  floorTop: '#162842', floorBot: '#08101c', ridge: '#38bdf8', botColors: ['#22d3ee', '#a78bfa', '#34d399'] },
+    mars:    { name: 'Martian Dune', bgTop: '#1f0e0a', bgBot: '#0e0605', grid: 'rgba(251,146,60,0.06)', floorTop: '#5c2618', floorBot: '#210c07', ridge: '#fb923c', botColors: ['#38bdf8', '#fde047', '#f472b6'] },
+    stairs:  { name: 'Steel Works', bgTop: '#0f131a', bgBot: '#06080c', grid: 'rgba(148,163,184,0.07)', floorTop: '#334155', floorBot: '#0f172a', ridge: '#94a3b8', botColors: ['#22d3ee', '#fbbf24', '#34d399'] },
+    tunnel:  { name: 'Subterranean', bgTop: '#100c1b', bgBot: '#06040a', grid: 'rgba(167,139,250,0.07)', floorTop: '#2a1f45', floorBot: '#0d0918', ridge: '#a78bfa', botColors: ['#2dd4bf', '#f472b6', '#facc15'] },
+    chasm:   { name: 'Abyss Ridge', bgTop: '#190b10', bgBot: '#080305', grid: 'rgba(244,63,94,0.06)',   floorTop: '#3d1522', floorBot: '#13050a', ridge: '#f43f5e', botColors: ['#22d3ee', '#34d399', '#fbbf24'] },
+    payload: { name: 'Lab Bay',     bgTop: '#071414', bgBot: '#040a0b', grid: 'rgba(52,211,153,0.06)',  floorTop: '#13332d', floorBot: '#061412', ridge: '#34d399', botColors: ['#38bdf8', '#fbbf24', '#c084fc'] },
+  };
+
+  const canvas = document.getElementById('sim');
+  const ctx = canvas.getContext('2d');
+  const phaseCanvas = document.getElementById('phaseCanvas');
+  const pCtx = phaseCanvas.getContext('2d');
+  const sparkCanvas = document.getElementById('sparkCanvas');
+  const sCtx = sparkCanvas.getContext('2d');
+
+  const el = id => document.getElementById(id);
+  const badgeScore = el('badgeScore');
+  const badgeMode = el('badgeMode');
+  const badgeSync = el('badgeSync');
+  const badgeNodes = el('badgeNodes');
+  const hudGait = el('hudGait');
+  const hudSpeed = el('hudSpeed');
+  const hudDist = el('hudDist');
+  const hudSwarm = el('hudSwarm');
+  const hudSense = el('hudSense');
+  const hudContacts = el('hudContacts');
+  const hudEnergy = el('hudEnergy');
+  const lblSync = el('lblSync');
+  const lblBiome = el('lblBiome');
+
+  const params = {
+    omega: 4.8,
+    coupling: 5.5,
+    gain: 0.28,
+    pressure: 1.18,
+    gravity: 1.0,
+    useHub: true,
+    showVectors: true,
+    requestedGait: 'AUTO',
+    activeGait: 'ROLL',
+    terrain: 'course',
+    swarmCount: 1,
+    paused: false,
+    sfx: true,
+  };
+
+  // Web Audio lightweight synth SFX (unlocked on first interaction)
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!params.sfx) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+  function playTone(freq, dur = 0.09, type = 'sine', vol = 0.06, slideTo = null) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ac.currentTime);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, ac.currentTime + dur);
+    gain.gain.setValueAtTime(vol, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.start(); osc.stop(ac.currentTime + dur + 0.02);
+  }
+  const sfxSever   = () => playTone(220, 0.14, 'sawtooth', 0.055, 85);
+  const sfxHeal    = () => playTone(440, 0.14, 'triangle', 0.05, 880);
+  const sfxJump    = () => playTone(160, 0.22, 'sine', 0.075, 520);
+  const sfxDeliver = () => {
+    playTone(523.25, 0.12, 'triangle', 0.07);
+    setTimeout(() => playTone(659.25, 0.12, 'triangle', 0.07), 90);
+    setTimeout(() => playTone(783.99, 0.22, 'triangle', 0.08), 180);
+  };
+
+  // World state
+  let robots = [];
+  let crate = null;
+  let targetZone = null;
+  let ceilingRects = [];
+  let particles = [];
+  let cameraX = 0;
+  let startX = 240;
+  let totalTime = 0;
+  let score = 0;
+  let senseState = 'CLEAR';
+  let historyR = [];
+  let historyStrain = [];
+  let dragTarget = null; // { type: 'node'|'hub'|'crate', botIdx, index }
+  let mouseWorld = { x: 0, y: 0, down: false };
+  let hoverRef = null;   // { botIdx, nodeIdx }
+  let pointerDownPos = { x: 0, y: 0 };
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.parentElement.getBoundingClientRect();
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+
+  function getFloorY(x) {
+    const base = 420;
+    const t = params.terrain;
+    if (t === 'mars') {
+      return base + Math.sin(x * 0.008) * 30 + Math.sin(x * 0.023 + 1.1) * 14 + Math.sin(x * 0.055) * 6;
+    }
+    if (t === 'stairs') {
+      if (x < 380) return base;
+      const step = Math.floor((x - 380) / 88);
+      const upDown = step < 6 ? step : Math.max(0, 11 - step);
+      return base - upDown * 22;
+    }
+    if (t === 'tunnel') {
+      return base + Math.sin(x * 0.006) * 8;
+    }
+    if (t === 'chasm') {
+      const m = ((x - 440) % 640 + 640) % 640;
+      if (x > 440 && m < 130) return base + 190;
+      return base;
+    }
+    if (t === 'payload') {
+      return base + (x > 700 && x < 1050 ? -16 : 0);
+    }
+    // course
+    if (x < 360) return base;
+    if (x < 860) return base + Math.sin((x - 360) * 0.015) * 22 - 12;
+    if (x < 1020) return base + 120;
+    if (x < 1460) return base - Math.min(3, Math.floor((x - 1020) / 110)) * 20;
+    return base - 25 + Math.sin(x * 0.012) * 26;
+  }
+
+  function spawnParticles(x, y, color, count = 8, speed = 130) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (0.3 + Math.random() * 0.9) * speed;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 30,
+        life: 0.35 + Math.random() * 0.35,
+        maxLife: 0.7,
+        size: 1.8 + Math.random() * 2.5,
+        color,
+      });
+    }
+    if (particles.length > 260) particles.splice(0, particles.length - 260);
+  }
+
+  function spawnCrateAt(x, y) {
+    crate = { x, y, vx: 0, vy: 0, r: 21, mass: 1.65 };
+    targetZone = { x: x + 360, w: 96 };
+  }
+
+  function buildTerrainFeatures() {
+    ceilingRects = [];
+    const t = params.terrain;
+    if (t === 'tunnel') {
+      ceilingRects.push({ x: 380, y: 260, w: 460, h: 92 });
+      ceilingRects.push({ x: 1020, y: 245, w: 420, h: 100 });
+    } else if (t === 'course') {
+      ceilingRects.push({ x: 1520, y: 230, w: 340, h: 100 });
+    }
+    if (t === 'payload') {
+      spawnCrateAt(460, getFloorY(460) - 24);
+    } else {
+      crate = null;
+      targetZone = null;
+    }
+    lblBiome.textContent = BIOMES[t].name;
+  }
+
+  function createRobot(idx, spawnX, color) {
+    const floor = getFloorY(spawnX);
+    const cy = floor - BASE_RADIUS - 28;
+    const nodes = [];
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      nodes.push({
+        i,
+        x: spawnX + Math.cos(a) * BASE_RADIUS,
+        y: cy + Math.sin(a) * BASE_RADIUS,
+        vx: 0, vy: 0, fx: 0, fy: 0,
+        mass: 1.0,
+        theta: a + idx * 0.6,
+        omegaLocal: 0,
+        alive: true,
+        contact: 0,
+        nx: 0, ny: -1,
+        strain: 0,
+        actuation: 0,
+      });
+    }
+    return {
+      idx,
+      color,
+      nodes,
+      hub: { x: spawnX, y: cy, vx: 0, vy: 0, fx: 0, fy: 0, mass: 2.0 },
+      trail: [],
+      activeGait: 'ROLL',
+      senseState: 'CLEAR',
+    };
+  }
+
+  function initWorld(spawnX = 240) {
+    startX = spawnX;
+    const biome = BIOMES[params.terrain];
+    robots = [];
+    for (let b = 0; b < params.swarmCount; b++) {
+      const sx = spawnX - b * (BASE_RADIUS * 2.45);
+      robots.push(createRobot(b, sx, biome.botColors[b % biome.botColors.length]));
+    }
+    cameraX = spawnX - 240;
+    totalTime = 0;
+    particles = [];
+    historyR = [];
+    historyStrain = [];
+    buildTerrainFeatures();
+  }
+
+  function getCentroid(bot) {
+    let cx = 0, cy = 0, vx = 0, vy = 0;
+    for (let i = 0; i < N; i++) {
+      cx += bot.nodes[i].x; cy += bot.nodes[i].y;
+      vx += bot.nodes[i].vx; vy += bot.nodes[i].vy;
+    }
+    return { x: cx / N, y: cy / N, vx: vx / N, vy: vy / N };
+  }
+
+  function computeSignedArea(bot) {
+    let area = 0;
+    for (let i = 0; i < N; i++) {
+      const a = bot.nodes[i];
+      const b = bot.nodes[(i + 1) % N];
+      area += (a.x * b.y - b.x * a.y);
+    }
+    return area * 0.5;
+  }
+
+  function computeOrderParameter(bot, targetLag) {
+    let sx = 0, sy = 0, cnt = 0;
+    for (let i = 0; i < N; i++) {
+      const n = bot.nodes[i];
+      if (!n.alive) continue;
+      const phi = n.theta - i * targetLag;
+      sx += Math.cos(phi);
+      sy += Math.sin(phi);
+      cnt++;
+    }
+    if (cnt === 0) return { R: 0, psi: 0, alive: 0 };
+    return { R: Math.hypot(sx, sy) / cnt, psi: Math.atan2(sy, sx), alive: cnt };
+  }
+
+  function autoSelectGait(bot, c) {
+    let ceilingClose = false;
+    for (const box of ceilingRects) {
+      if (c.x + 115 > box.x && c.x - 70 < box.x + box.w) {
+        if (getFloorY(c.x) - (box.y + box.h) < BASE_RADIUS * 2.2) ceilingClose = true;
+      }
+    }
+    const floorHere = getFloorY(c.x);
+    const floorAhead = getFloorY(c.x + 92);
+    const chasmAhead = (floorAhead - floorHere) > 72;
+
+    if (crate && Math.hypot(crate.x - c.x, crate.y - c.y) < 125) {
+      bot.senseState = 'PAYLOAD NEAR → GRASP';
+      return 'GRASP';
+    }
+    if (ceilingClose) {
+      bot.senseState = 'LOW CEILING → FLATTEN';
+      return 'CRAWL';
+    }
+    if (chasmAhead) {
+      bot.senseState = 'DROP-OFF → RIGID BRIDGE';
+      return 'BRIDGE';
+    }
+    bot.senseState = 'TERRAIN CLEAR → ROLL';
+    return 'ROLL';
+  }
+
+  function stepSpring(a, b, restLen, k, damp, isMuscle = false) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const dist = Math.hypot(dx, dy) || 0.0001;
+    const nx = dx / dist;
+    const ny = dy / dist;
+    const relSpeed = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    const stretch = dist - restLen;
+    const force = k * stretch + damp * relSpeed;
+    const fx = force * nx;
+    const fy = force * ny;
+    a.fx += fx; a.fy += fy;
+    b.fx -= fx; b.fy -= fy;
+    if (isMuscle) {
+      const s = Math.min(1, Math.abs(stretch) / 15);
+      a.strain = Math.max(a.strain, s);
+      b.strain = Math.max(b.strain, s);
+    }
+  }
+
+  function collidePointWithWorld(p, radius, isNode = false) {
+    let contact = 0;
+    let cnx = 0, cny = -1;
+    const floorY = getFloorY(p.x);
+    if (p.y + radius > floorY) {
+      const slope = (getFloorY(p.x + 4) - getFloorY(p.x - 4)) / 8;
+      const len = Math.hypot(slope, 1);
+      const nx = slope / len;
+      const ny = -1 / len;
+      cnx = nx; cny = ny;
+      const pen = (p.y + radius) - floorY;
+      p.x += nx * pen * 0.85;
+      p.y = floorY - radius;
+      const vn = p.vx * nx + p.vy * ny;
+      if (vn < 0) {
+        p.vx -= 1.04 * vn * nx;
+        p.vy -= 1.04 * vn * ny;
+        const tx = -ny, ty = nx;
+        const vt = p.vx * tx + p.vy * ty;
+        const friction = isNode ? 0.62 : 0.35;
+        p.vx -= vt * friction * tx;
+        p.vy -= vt * friction * ty;
+        contact = Math.min(1, Math.abs(vn) / 170 + pen * 0.08);
+      } else {
+        contact = Math.min(1, 0.25 + pen * 0.05);
+      }
+    }
+
+    for (const box of ceilingRects) {
+      if (p.x + radius > box.x && p.x - radius < box.x + box.w &&
+          p.y + radius > box.y && p.y - radius < box.y + box.h) {
+        const dLeft = (p.x + radius) - box.x;
+        const dRight = (box.x + box.w) - (p.x - radius);
+        const dTop = (p.y + radius) - box.y;
+        const dBot = (box.y + box.h) - (p.y - radius);
+        const m = Math.min(dLeft, dRight, dTop, dBot);
+        if (m === dBot) { p.y = box.y + box.h + radius; if (p.vy < 0) p.vy = -p.vy * 0.1; p.vx *= 0.84; cnx = 0; cny = 1; }
+        else if (m === dTop) { p.y = box.y - radius; if (p.vy > 0) p.vy = -p.vy * 0.1; cnx = 0; cny = -1; }
+        else if (m === dLeft) { p.x = box.x - radius; if (p.vx > 0) p.vx = -p.vx * 0.15; cnx = -1; cny = 0; }
+        else { p.x = box.x + box.w + radius; if (p.vx < 0) p.vx = -p.vx * 0.15; cnx = 1; cny = 0; }
+        contact = Math.max(contact, 0.65);
+      }
+    }
+    if (isNode) { p.nx = cnx; p.ny = cny; }
+    return contact;
+  }
+
+  function stepRobot(bot, dt) {
+    const c = getCentroid(bot);
+    bot.activeGait = params.requestedGait === 'AUTO'
+      ? autoSelectGait(bot, c)
+      : params.requestedGait;
+    if (params.requestedGait !== 'AUTO') bot.senseState = 'MANUAL OVERRIDE';
+    const gMode = bot.activeGait;
+    const nodes = bot.nodes;
+    const hub = bot.hub;
+
+    // 1) Kuramoto CPG with antipodal chord (eliminates twisted states)
+    const targetLag = (2 * Math.PI) / N;
+    const dTheta = new Array(N).fill(0);
+    const omegaBase = gMode === 'IDLE' ? 0 : gMode === 'BRIDGE' ? 0.5 : params.omega;
+
+    for (let i = 0; i < N; i++) {
+      const ni = nodes[i];
+      if (!ni.alive) continue;
+      let sumCouple = 0;
+      const phiI = ni.theta - i * targetLag;
+      for (const dir of [-1, 1]) {
+        for (let hop = 1; hop <= 4; hop++) {
+          const j = (i + dir * hop + N) % N;
+          if (nodes[j].alive) {
+            sumCouple += Math.sin((nodes[j].theta - j * targetLag) - phiI);
+            break;
+          }
+        }
+      }
+      const opp = (i + N / 2) % N;
+      if (nodes[opp].alive) {
+        sumCouple += 0.45 * Math.sin((nodes[opp].theta - opp * targetLag) - phiI);
+      }
+      ni.omegaLocal = omegaBase * (1 - 0.16 * ni.contact) + params.coupling * sumCouple;
+      dTheta[i] = ni.omegaLocal;
+    }
+    for (let i = 0; i < N; i++) {
+      if (nodes[i].alive) {
+        nodes[i].theta = (nodes[i].theta + dTheta[i] * dt) % (Math.PI * 2);
+        if (nodes[i].theta < 0) nodes[i].theta += Math.PI * 2;
+      }
+      nodes[i].fx = 0;
+      nodes[i].fy = 980 * params.gravity * nodes[i].mass * 0.42;
+      nodes[i].strain *= 0.85;
+    }
+    hub.fx = 0;
+    hub.fy = 980 * params.gravity * hub.mass * 0.42;
+
+    // 2) Perimeter SMA muscles
+    const baseEdge = 2 * BASE_RADIUS * Math.sin(Math.PI / N);
+    const kPerim = gMode === 'BRIDGE' ? 460 : gMode === 'GRASP' ? 255 : 220;
+    const dampPerim = gMode === 'BRIDGE' ? 15 : 7.8;
+
+    for (let i = 0; i < N; i++) {
+      const a = nodes[i];
+      const b = nodes[(i + 1) % N];
+      let act = 0;
+      if (a.alive && gMode !== 'IDLE' && gMode !== 'BRIDGE') {
+        act = Math.sin(a.theta * 2) * params.gain;
+        if (gMode === 'CRAWL') act *= 1.25;
+        if (gMode === 'GRASP') act = -0.18 + Math.sin(a.theta) * 0.08;
+      }
+      a.actuation = act;
+      stepSpring(a, b, baseEdge * (1 + act), kPerim, dampPerim, true);
+
+      const c2 = nodes[(i + 2) % N];
+      const chord2 = 2 * BASE_RADIUS * Math.sin((2 * Math.PI) / N);
+      stepSpring(a, c2, chord2, gMode === 'BRIDGE' ? 190 : gMode === 'CRAWL' ? 36 : 62, 4.6, false);
+    }
+
+    // 3) Hub spokes
+    if (params.useHub) {
+      for (let i = 0; i < N; i++) {
+        const a = nodes[i];
+        let rad = BASE_RADIUS;
+        if (gMode === 'CRAWL') rad = BASE_RADIUS * (0.68 + 0.42 * Math.abs(Math.cos((i / N) * Math.PI * 2)));
+        else if (gMode === 'BRIDGE') rad = BASE_RADIUS * (0.86 + 0.48 * Math.abs(Math.cos((i / N) * Math.PI * 2)));
+        else if (a.alive && gMode === 'ROLL') rad = BASE_RADIUS * (1 + Math.sin(a.theta) * params.gain * 0.72);
+        else if (gMode === 'GRASP') rad = BASE_RADIUS * 0.88;
+        stepSpring(hub, a, rad, gMode === 'BRIDGE' ? 165 : 64, 4.2, true);
+      }
+    }
+
+    // 4) Climbing-boosted peristaltic drive
+    if (gMode !== 'IDLE' && gMode !== 'BRIDGE') {
+      let aliveCount = 0;
+      for (let i = 0; i < N; i++) if (nodes[i].alive) aliveCount++;
+      const healthScale = Math.max(0.28, aliveCount / N);
+      const dirSign = params.omega >= 0 ? 1 : -1;
+      for (let i = 0; i < N; i++) {
+        const a = nodes[i];
+        if (!a.alive) continue;
+        const rx = a.x - c.x, ry = a.y - c.y;
+        const rLen = Math.hypot(rx, ry) || 1;
+        const tx = -ry / rLen, ty = rx / rLen;
+        if (gMode === 'ROLL') {
+          const drive = Math.abs(params.omega) * 34 * healthScale * dirSign;
+          a.fx += tx * drive * (0.48 + 1.05 * a.contact);
+          a.fy += ty * drive * (0.28 + 0.48 * a.contact);
+          // Uphill slope traction assist
+          if (a.contact > 0.1) a.fx += dirSign * 42 * healthScale;
+        } else if (gMode === 'CRAWL' && a.contact > 0.05) {
+          a.fx += dirSign * Math.max(0, Math.sin(a.theta)) * Math.abs(params.omega) * 108 * healthScale;
+        } else if (gMode === 'GRASP' && crate) {
+          const dx = crate.x - a.x, dy = crate.y - a.y;
+          const d = Math.hypot(dx, dy) || 1;
+          if (d < 135 && d > crate.r + NODE_RADIUS + 1) {
+            a.fx += (dx / d) * 205 * healthScale;
+            a.fy += (dy / d) * 205 * healthScale;
+          }
+        }
+      }
+    } else if (gMode === 'BRIDGE') {
+      const dirSign = params.omega >= 0 ? 1 : -1;
+      for (let i = 0; i < N; i++) {
+        if (nodes[i].alive && nodes[i].contact > 0.05) nodes[i].fx += dirSign * 95;
+      }
+    }
+
+    // 5) Internal pneumatic area preservation
+    const targetArea = Math.PI * BASE_RADIUS * BASE_RADIUS *
+      (gMode === 'CRAWL' ? 0.78 : gMode === 'GRASP' ? 0.72 : 1.0);
+    const area = Math.abs(computeSignedArea(bot));
+    const pForce = ((targetArea - area) / targetArea) * 2450 * params.pressure;
+    for (let i = 0; i < N; i++) {
+      const prev = nodes[(i - 1 + N) % N];
+      const next = nodes[(i + 1) % N];
+      const ex = next.x - prev.x, ey = next.y - prev.y;
+      const elen = Math.hypot(ex, ey) || 1;
+      nodes[i].fx += (ey / elen) * pForce;
+      nodes[i].fy += (-ex / elen) * pForce;
+    }
+
+    // 6) Mouse drag spring
+    if (dragTarget && dragTarget.botIdx === bot.idx) {
+      if (dragTarget.type === 'node') {
+        const a = nodes[dragTarget.index];
+        a.fx += (mouseWorld.x - a.x) * 330 - a.vx * 16;
+        a.fy += (mouseWorld.y - a.y) * 330 - a.vy * 16;
+      } else if (dragTarget.type === 'hub') {
+        hub.fx += (mouseWorld.x - hub.x) * 440 - hub.vx * 20;
+        hub.fy += (mouseWorld.y - hub.y) * 440 - hub.vy * 20;
+      }
+    }
+
+    // 7) Integrate
+    for (let i = 0; i < N; i++) {
+      const a = nodes[i];
+      a.vx = (a.vx + (a.fx / a.mass) * dt) * 0.994;
+      a.vy = (a.vy + (a.fy / a.mass) * dt) * 0.994;
+      a.x += a.vx * dt;
+      a.y += a.vy * dt;
+      const prevContact = a.contact;
+      a.contact = collidePointWithWorld(a, NODE_RADIUS, true);
+      if (params.showVectors && a.contact > 0.35 && prevContact <= 0.15) {
+        spawnParticles(a.x, a.y + NODE_RADIUS * 0.6, bot.color, 3, 75);
+      }
+    }
+    hub.vx = (hub.vx + (hub.fx / hub.mass) * dt) * 0.994;
+    hub.vy = (hub.vy + (hub.fy / hub.mass) * dt) * 0.994;
+    hub.x += hub.vx * dt;
+    hub.y += hub.vy * dt;
+    collidePointWithWorld(hub, 10, false);
+
+    // Record hub trail for glowing motion ribbon
+    if (params.showVectors && Math.random() < 0.45) {
+      bot.trail.push({ x: hub.x, y: hub.y });
+      if (bot.trail.length > 36) bot.trail.shift();
+    }
+  }
+
+  function stepPhysics(dt) {
+    totalTime += dt;
+    for (const bot of robots) stepRobot(bot, dt);
+
+    // Soft inter-robot swarm repulsion
+    for (let a = 0; a < robots.length; a++) {
+      for (let b = a + 1; b < robots.length; b++) {
+        for (let i = 0; i < N; i++) {
+          const na = robots[a].nodes[i];
+          for (let j = 0; j < N; j++) {
+            const nb = robots[b].nodes[j];
+            const dx = nb.x - na.x, dy = nb.y - na.y;
+            const d = Math.hypot(dx, dy) || 0.001;
+            const minD = NODE_RADIUS * 2.15;
+            if (d < minD) {
+              const nx = dx / d, ny = dy / d;
+              const push = (minD - d) * 0.5;
+              na.x -= nx * push; na.y -= ny * push;
+              nb.x += nx * push; nb.y += ny * push;
+            }
+          }
+        }
+      }
+    }
+
+    // Crate physics & target zone delivery check
+    if (crate) {
+      if (dragTarget && dragTarget.type === 'crate') {
+        crate.vx += (mouseWorld.x - crate.x) * 16 * dt;
+        crate.vy += (mouseWorld.y - crate.y) * 16 * dt;
+      }
+      crate.vy += 980 * params.gravity * 0.42 * dt;
+      crate.vx *= 0.992; crate.vy *= 0.992;
+      crate.x += crate.vx * dt; crate.y += crate.vy * dt;
+      collidePointWithWorld(crate, crate.r, false);
+
+      for (const bot of robots) {
+        for (let i = 0; i < N; i++) {
+          const a = bot.nodes[i];
+          const dx = crate.x - a.x, dy = crate.y - a.y;
+          const d = Math.hypot(dx, dy) || 0.001;
+          const minDist = crate.r + NODE_RADIUS;
+          if (d < minDist) {
+            const nx = dx / d, ny = dy / d;
+            const pen = minDist - d;
+            a.x -= nx * pen * 0.6; a.y -= ny * pen * 0.6;
+            crate.x += nx * pen * 0.4; crate.y += ny * pen * 0.4;
+            const vn = (crate.vx - a.vx) * nx + (crate.vy - a.vy) * ny;
+            if (vn < 0) {
+              const imp = -1.1 * vn;
+              a.vx -= nx * imp * 0.55; a.vy -= ny * imp * 0.55;
+              crate.vx += nx * imp * 0.45; crate.vy += ny * imp * 0.45;
+            }
+            a.contact = Math.max(a.contact, 0.85);
+          }
+        }
+      }
+
+      if (targetZone && crate.x > targetZone.x - targetZone.w * 0.5 && crate.x < targetZone.x + targetZone.w * 0.5) {
+        score += 100;
+        badgeScore.textContent = `SCORE: ${score}`;
+        spawnParticles(crate.x, crate.y, '#34d399', 26, 220);
+        sfxDeliver();
+        spawnCrateAt(crate.x + 180, getFloorY(crate.x + 180) - 55);
+      }
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      p.vy += 260 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+    }
+
+    // Camera follows lead robot
+    const leadC = getCentroid(robots[0]);
+    const viewW = canvas.parentElement.getBoundingClientRect().width;
+    cameraX += (leadC.x - viewW * 0.36 - cameraX) * 0.06;
+  }
+
+  function render() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const W = rect.width, H = rect.height;
+    const biome = BIOMES[params.terrain];
+
+    // Biome sky background
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, biome.bgTop);
+    bgGrad.addColorStop(1, biome.bgBot);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Grid
+    ctx.strokeStyle = biome.grid;
+    ctx.lineWidth = 1;
+    const gs = 48, ox = -(cameraX % gs);
+    for (let x = ox; x < W; x += gs) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += gs) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    ctx.save();
+    ctx.translate(-cameraX, H * 0.5 - 320);
+
+    // Terrain heightfield
+    const startDraw = Math.floor(cameraX / 8) * 8 - 16;
+    const endDraw = cameraX + W + 32;
+    ctx.beginPath();
+    ctx.moveTo(startDraw, 920);
+    for (let x = startDraw; x <= endDraw; x += 8) ctx.lineTo(x, getFloorY(x));
+    ctx.lineTo(endDraw, 920);
+    ctx.closePath();
+    const fg = ctx.createLinearGradient(0, 300, 0, 620);
+    fg.addColorStop(0, biome.floorTop);
+    fg.addColorStop(1, biome.floorBot);
+    ctx.fillStyle = fg;
+    ctx.fill();
+
+    ctx.beginPath();
+    for (let x = startDraw; x <= endDraw; x += 8) {
+      const y = getFloorY(x);
+      if (x === startDraw) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = biome.ridge;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Target delivery zone beacon
+    if (targetZone) {
+      const ty = getFloorY(targetZone.x);
+      const pulse = 0.5 + 0.5 * Math.sin(totalTime * 5);
+      const zg = ctx.createLinearGradient(0, ty - 110, 0, ty);
+      zg.addColorStop(0, 'rgba(52,211,153,0)');
+      zg.addColorStop(1, `rgba(52,211,153,${0.18 + pulse * 0.16})`);
+      ctx.fillStyle = zg;
+      ctx.fillRect(targetZone.x - targetZone.w * 0.5, ty - 110, targetZone.w, 110);
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(targetZone.x - targetZone.w * 0.5, ty - 2);
+      ctx.lineTo(targetZone.x + targetZone.w * 0.5, ty - 2);
+      ctx.stroke();
+      ctx.fillStyle = '#6ee7b7';
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('TARGET ZONE', targetZone.x, ty - 18);
+    }
+
+    // Tunnel ceilings
+    for (const box of ceilingRects) {
+      ctx.fillStyle = 'rgba(20, 30, 48, 0.94)';
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      ctx.fillRect(box.x, box.y, box.w, box.h);
+      ctx.strokeRect(box.x, box.y, box.w, box.h);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(box.x, box.y + box.h - 10, box.w, 10); ctx.clip();
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.5)'; ctx.lineWidth = 6;
+      for (let sx = box.x - 16; sx < box.x + box.w + 16; sx += 20) {
+        ctx.beginPath(); ctx.moveTo(sx, box.y + box.h + 4); ctx.lineTo(sx + 12, box.y + box.h - 14); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Crate
+    if (crate) {
+      ctx.save();
+      ctx.translate(crate.x, crate.y);
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.24)';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.3;
+      ctx.beginPath(); ctx.arc(0, 0, crate.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('LOAD', 0, 0);
+      ctx.restore();
+    }
+
+    // Render each robot in the swarm
+    let totalContacts = 0, avgStrainAll = 0;
+    for (const bot of robots) {
+      // Hub trail ribbon
+      if (params.showVectors && bot.trail.length > 1) {
+        for (let i = 1; i < bot.trail.length; i++) {
+          const alpha = (i / bot.trail.length) * 0.38;
+          ctx.strokeStyle = bot.color;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = (i / bot.trail.length) * 4;
+          ctx.beginPath();
+          ctx.moveTo(bot.trail[i - 1].x, bot.trail[i - 1].y);
+          ctx.lineTo(bot.trail[i].x, bot.trail[i].y);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // Membrane
+      ctx.beginPath();
+      for (let i = 0; i < N; i++) {
+        const a = bot.nodes[i];
+        if (i === 0) ctx.moveTo(a.x, a.y); else ctx.lineTo(a.x, a.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.11)';
+      ctx.fill();
+
+      // Hub spokes
+      if (params.useHub) {
+        for (let i = 0; i < N; i++) {
+          const a = bot.nodes[i];
+          ctx.beginPath(); ctx.moveTo(bot.hub.x, bot.hub.y); ctx.lineTo(a.x, a.y);
+          ctx.strokeStyle = a.alive ? bot.color : 'rgba(244,63,94,0.45)';
+          ctx.globalAlpha = a.alive ? (0.25 + a.strain * 0.65) : 0.5;
+          ctx.lineWidth = a.alive ? (1.3 + a.strain * 1.4) : 1.0;
+          if (!a.alive) ctx.setLineDash([4, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 1;
+        }
+        ctx.beginPath(); ctx.arc(bot.hub.x, bot.hub.y, 8.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a'; ctx.fill();
+        ctx.strokeStyle = bot.color; ctx.lineWidth = 2.2; ctx.stroke();
+      }
+
+      // Perimeter muscles
+      for (let i = 0; i < N; i++) {
+        const a = bot.nodes[i], b = bot.nodes[(i + 1) % N];
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+        if (!a.alive || !b.alive) {
+          ctx.strokeStyle = 'rgba(244,63,94,0.7)';
+          ctx.setLineDash([4, 3]); ctx.lineWidth = 2;
+        } else {
+          ctx.strokeStyle = a.strain > 0.55 ? '#fbbf24' : bot.color;
+          ctx.lineWidth = 3.0 + a.strain * 2.4;
+        }
+        ctx.stroke(); ctx.setLineDash([]);
+      }
+
+      // Nodes + animated contact reaction arrows
+      for (let i = 0; i < N; i++) {
+        const a = bot.nodes[i];
+        avgStrainAll += a.strain;
+        if (a.contact > 0.08) totalContacts++;
+
+        if (params.showVectors && a.contact > 0.12) {
+          // Glow halo
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, NODE_RADIUS + 4 + a.contact * 7, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(52,211,153,${a.contact * 0.28})`;
+          ctx.fill();
+          // Animated force vector arrow
+          const len = 10 + a.contact * 26;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(a.x + a.nx * len, a.y + a.ny * len);
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 1.9;
+          ctx.stroke();
+        }
+
+        const isHover = hoverRef && hoverRef.botIdx === bot.idx && hoverRef.nodeIdx === i;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, isHover ? NODE_RADIUS + 2.5 : NODE_RADIUS, 0, Math.PI * 2);
+        ctx.fillStyle = a.alive ? '#0b1628' : '#3a0d18';
+        ctx.fill();
+        ctx.strokeStyle = a.alive ? (a.contact > 0.12 ? '#34d399' : bot.color) : '#f43f5e';
+        ctx.lineWidth = isHover ? 2.8 : 2.0;
+        ctx.stroke();
+
+        if (a.alive) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(a.x + Math.cos(a.theta) * (NODE_RADIUS - 1), a.y + Math.sin(a.theta) * (NODE_RADIUS - 1));
+          ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.5; ctx.stroke();
+        } else {
+          ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(a.x - 3.4, a.y - 3.4); ctx.lineTo(a.x + 3.4, a.y + 3.4);
+          ctx.moveTo(a.x + 3.4, a.y - 3.4); ctx.lineTo(a.x - 3.4, a.y + 3.4);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Drag tether
+    if (dragTarget) {
+      const p = dragTarget.type === 'crate' ? crate
+        : dragTarget.type === 'node' ? robots[dragTarget.botIdx]?.nodes[dragTarget.index]
+        : robots[dragTarget.botIdx]?.hub;
+      if (p) {
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(mouseWorld.x, mouseWorld.y);
+        ctx.strokeStyle = 'rgba(251,191,36,0.85)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.8; ctx.stroke(); ctx.setLineDash([]);
+      }
+    }
+
+    ctx.restore();
+
+    // Update telemetry for lead robot
+    const lead = robots[0];
+    const c = getCentroid(lead);
+    const ord = computeOrderParameter(lead, (2 * Math.PI) / N);
+    const totalNodes = robots.length * N;
+    const aliveAll = robots.reduce((acc, b) => acc + b.nodes.filter(n => n.alive).length, 0);
+    const speedMs = Math.hypot(c.vx, c.vy) / PIXELS_PER_METER;
+    const distM = (c.x - startX) / PIXELS_PER_METER;
+    const avgStrain = avgStrainAll / totalNodes;
+    const energy = 0.5 * (c.vx * c.vx + c.vy * c.vy) * N / 5000 + avgStrain * 12;
+
+    hudGait.textContent = lead.activeGait;
+    hudSpeed.textContent = speedMs.toFixed(2);
+    hudDist.textContent = distM.toFixed(1);
+    hudSwarm.textContent = robots.length;
+    hudSense.textContent = lead.senseState;
+    hudContacts.textContent = totalContacts;
+    hudEnergy.textContent = energy.toFixed(1);
+
+    badgeMode.textContent = `MODE: ${params.requestedGait}`;
+    badgeSync.textContent = `SYNC R=${ord.R.toFixed(2)}`;
+    badgeSync.className = 'badge ' + (ord.R > 0.78 ? 'ok' : ord.R > 0.45 ? 'warn' : 'danger');
+    badgeNodes.textContent = `NODES: ${aliveAll}/${totalNodes}`;
+    badgeNodes.className = 'badge ' + (aliveAll === totalNodes ? 'ok' : aliveAll >= totalNodes * 0.75 ? 'warn' : 'danger');
+    lblSync.textContent = `R = ${ord.R.toFixed(2)}`;
+
+    if (!params.paused) {
+      historyR.push(ord.R);
+      historyStrain.push(Math.min(1, avgStrain * 1.4));
+      if (historyR.length > 90) historyR.shift();
+      if (historyStrain.length > 90) historyStrain.shift();
+    }
+    drawScopes(lead, ord);
+  }
+
+  function drawScopes(bot, ord) {
+    pCtx.clearRect(0, 0, 106, 106);
+    const cx = 53, cy = 53, R = 38;
+    pCtx.strokeStyle = 'rgba(82,130,190,0.25)'; pCtx.lineWidth = 1;
+    pCtx.beginPath(); pCtx.arc(cx, cy, R, 0, Math.PI * 2); pCtx.stroke();
+    pCtx.beginPath(); pCtx.moveTo(cx - R, cy); pCtx.lineTo(cx + R, cy); pCtx.stroke();
+    pCtx.beginPath(); pCtx.moveTo(cx, cy - R); pCtx.lineTo(cx, cy + R); pCtx.stroke();
+
+    const lag = (2 * Math.PI) / N;
+    for (let i = 0; i < N; i++) {
+      const n = bot.nodes[i];
+      const phi = n.theta - i * lag;
+      pCtx.beginPath();
+      pCtx.arc(cx + Math.cos(phi) * R, cy + Math.sin(phi) * R, n.alive ? 3.4 : 3, 0, Math.PI * 2);
+      pCtx.fillStyle = n.alive ? '#38bdf8' : '#f43f5e';
+      pCtx.fill();
+    }
+    pCtx.beginPath(); pCtx.moveTo(cx, cy);
+    pCtx.lineTo(cx + Math.cos(ord.psi) * R * ord.R, cy + Math.sin(ord.psi) * R * ord.R);
+    pCtx.strokeStyle = '#34d399'; pCtx.lineWidth = 2.2; pCtx.stroke();
+
+    sCtx.clearRect(0, 0, 186, 106);
+    sCtx.strokeStyle = 'rgba(82,130,190,0.16)'; sCtx.lineWidth = 1;
+    for (let y = 21; y < 106; y += 21) { sCtx.beginPath(); sCtx.moveTo(0, y); sCtx.lineTo(186, y); sCtx.stroke(); }
+    const line = (arr, color) => {
+      if (arr.length < 2) return;
+      sCtx.beginPath();
+      for (let i = 0; i < arr.length; i++) {
+        const x = (i / 89) * 186, y = 98 - arr[i] * 86;
+        if (i === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y);
+      }
+      sCtx.strokeStyle = color; sCtx.lineWidth = 1.9; sCtx.stroke();
+    };
+    line(historyStrain, '#34d399');
+    line(historyR, '#38bdf8');
+  }
+
+  function screenToWorld(cx, cy) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: (cx - rect.left) + cameraX, y: (cy - rect.top) - (rect.height * 0.5 - 320) };
+  }
+
+  function findNearestNode(wx, wy, maxD = 20) {
+    let best = null, bd = maxD;
+    for (const bot of robots) {
+      for (let i = 0; i < N; i++) {
+        const d = Math.hypot(bot.nodes[i].x - wx, bot.nodes[i].y - wy);
+        if (d < bd) { bd = d; best = { botIdx: bot.idx, nodeIdx: i }; }
+      }
+    }
+    return best;
+  }
+
+  function triggerJump() {
+    for (const bot of robots) {
+      const c = getCentroid(bot);
+      for (const a of bot.nodes) {
+        a.vy -= 340;
+        a.vx += (params.omega >= 0 ? 1 : -1) * 120;
+      }
+      bot.hub.vy -= 340;
+      bot.hub.vx += (params.omega >= 0 ? 1 : -1) * 120;
+      spawnParticles(c.x, c.y + BASE_RADIUS * 0.6, '#fbbf24', 12, 160);
+    }
+    sfxJump();
+  }
+
+  function downloadFile(filename, urlOrBlob) {
+    const a = document.createElement('a');
+    a.href = urlOrBlob;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  // Pointer events
+  canvas.addEventListener('pointerdown', (e) => {
+    ensureAudio();
+    const w = screenToWorld(e.clientX, e.clientY);
+    mouseWorld = { ...w, down: true };
+    pointerDownPos = { x: e.clientX, y: e.clientY };
+
+    if (crate && Math.hypot(crate.x - w.x, crate.y - w.y) <= crate.r + 8) {
+      dragTarget = { type: 'crate' };
+      return;
+    }
+    const nn = findNearestNode(w.x, w.y, 20);
+    if (nn) { dragTarget = { type: 'node', botIdx: nn.botIdx, index: nn.nodeIdx }; return; }
+    dragTarget = { type: 'hub', botIdx: 0 };
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    const w = screenToWorld(e.clientX, e.clientY);
+    mouseWorld.x = w.x; mouseWorld.y = w.y;
+    hoverRef = findNearestNode(w.x, w.y, 18);
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+    if (moved < 6 && dragTarget && dragTarget.type === 'node') {
+      const node = robots[dragTarget.botIdx].nodes[dragTarget.index];
+      node.alive = !node.alive;
+      if (node.alive) { sfxHeal(); spawnParticles(node.x, node.y, '#34d399', 8, 110); }
+      else { sfxSever(); spawnParticles(node.x, node.y, '#f43f5e', 10, 130); }
+    }
+    dragTarget = null;
+    mouseWorld.down = false;
+  });
+
+  // UI wiring
+  document.querySelectorAll('#gaitBtns button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#gaitBtns button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      params.requestedGait = btn.dataset.gait;
+    });
+  });
+
+  document.querySelectorAll('#swarmBtns button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#swarmBtns button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      params.swarmCount = parseInt(btn.dataset.count, 10);
+      initWorld(240);
+    });
+  });
+
+  document.querySelectorAll('#terrainBtns button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#terrainBtns button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      params.terrain = btn.dataset.terrain;
+      initWorld(240);
+    });
+  });
+
+  const bindSlider = (id, outId, key) => {
+    const sl = el(id), out = el(outId);
+    sl.addEventListener('input', () => { params[key] = parseFloat(sl.value); out.textContent = sl.value; });
+  };
+  bindSlider('slOmega', 'outOmega', 'omega');
+  bindSlider('slK', 'outK', 'coupling');
+  bindSlider('slGain', 'outGain', 'gain');
+  bindSlider('slPressure', 'outPressure', 'pressure');
+  bindSlider('slGravity', 'outGravity', 'gravity');
+
+  el('chkHub').addEventListener('change', e => params.useHub = e.target.checked);
+  el('chkVectors').addEventListener('change', e => params.showVectors = e.target.checked);
+  el('btnAudio').addEventListener('click', () => {
+    params.sfx = !params.sfx;
+    el('btnAudio').textContent = params.sfx ? 'SFX: ON' : 'SFX: OFF';
+  });
+  el('btnPause').addEventListener('click', () => {
+    params.paused = !params.paused;
+    el('btnPause').textContent = params.paused ? 'RESUME' : 'PAUSE';
+  });
+  el('btnReset').addEventListener('click', () => initWorld(240));
+  el('btnJump').addEventListener('click', triggerJump);
+  el('btnCrate').addEventListener('click', () => {
+    const c = getCentroid(robots[0]);
+    spawnCrateAt(c.x + 115, c.y - 55);
+  });
+  el('btnFault').addEventListener('click', () => {
+    const aliveList = [];
+    for (const bot of robots) for (const n of bot.nodes) if (n.alive) aliveList.push(n);
+    if (aliveList.length > robots.length * 2) {
+      const target = aliveList[Math.floor(Math.random() * aliveList.length)];
+      target.alive = false;
+      sfxSever();
+      spawnParticles(target.x, target.y, '#f43f5e', 12, 140);
+    }
+  });
+  el('btnHeal').addEventListener('click', () => {
+    for (const bot of robots) for (const n of bot.nodes) {
+      if (!n.alive) spawnParticles(n.x, n.y, '#34d399', 6, 100);
+      n.alive = true;
+    }
+    sfxHeal();
+  });
+
+  // Real Hardware Exports
+  el('btnExpEsp').addEventListener('click', () => downloadFile('morpho_node_esp32.ino', 'firmware/morpho_node_esp32.ino'));
+  el('btnExpMj').addEventListener('click', () => downloadFile('morpho_loop.xml', 'mujoco/morpho_loop.xml'));
+  el('btnExpJson').addEventListener('click', () => {
+    const snapshot = {
+      timestamp: new Date().toISOString(),
+      version: '2.0',
+      terrain: params.terrain,
+      swarmCount: robots.length,
+      score,
+      params: { omega: params.omega, coupling: params.coupling, gain: params.gain, pressure: params.pressure, gravity: params.gravity },
+      robots: robots.map(b => ({
+        id: b.idx,
+        gait: b.activeGait,
+        orderR: Number(computeOrderParameter(b, (2 * Math.PI) / N).R.toFixed(4)),
+        aliveNodes: b.nodes.filter(n => n.alive).length,
+        hub: { x: Number(b.hub.x.toFixed(1)), y: Number(b.hub.y.toFixed(1)) },
+      })),
+    };
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    downloadFile('morpho_snapshot.json', url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); el('btnPause').click(); }
+    else if (e.key === 'r' || e.key === 'R') initWorld(240);
+    else if (e.key === 'j' || e.key === 'J') triggerJump();
+  });
+
+  function frame() {
+    if (!params.paused) {
+      for (let s = 0; s < SUBSTEPS; s++) stepPhysics(DT);
+    }
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  initWorld(240);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

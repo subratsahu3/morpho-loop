@@ -1,0 +1,105 @@
+<mujoco model="morpho_loop_tensegrity">
+  <!--
+    MORPHO-LOOP v2.0 — 3D Tensegrity Soft Robot MJCF Model
+    12 active perimeter nodes connected by elastic tendons + central hub spokes.
+    Load directly in MuJoCo:  python -m mujoco.viewer -mjcf=mujoco/morpho_loop.xml
+    (or pass the file path directly to mujoco.MjModel.from_xml_path)
+  -->
+  <compiler angle="degree" coordinate="local" inertiafromgeom="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast"/>
+
+  <default>
+    <geom contype="1" conaffinity="1" condim="3" friction="1.1 0.02 0.005" rgba="0.14 0.78 0.92 1"/>
+    <tendon width="0.012" rgba="0.22 0.85 0.98 0.85"/>
+    <motor ctrllimited="true" ctrlrange="-1 1"/>
+  </default>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" width="512" height="512"
+             rgb1="0.05 0.08 0.14" rgb2="0.08 0.13 0.21"/>
+    <material name="ground_mat" texture="grid" texrepeat="12 12" reflectance="0.15"/>
+    <material name="hub_mat" rgba="0.10 0.92 0.78 1" specular="0.6"/>
+    <material name="crate_mat" rgba="0.96 0.62 0.04 1" specular="0.4"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0 -2 4" dir="0 0.4 -1" diffuse="0.9 0.95 1.0" specular="0.4 0.4 0.5"/>
+    <geom name="ground" type="plane" size="25 25 0.1" material="ground_mat"/>
+
+    <!-- Target delivery pad -->
+    <geom name="target_zone" type="box" pos="4.0 0 0.005" size="0.55 0.55 0.005"
+          contype="0" conaffinity="0" rgba="0.20 0.83 0.60 0.45"/>
+
+    <!-- Payload crate -->
+    <body name="payload_crate" pos="1.8 0 0.22">
+      <freejoint/>
+      <geom name="crate_geom" type="box" size="0.16 0.16 0.16" mass="0.8" material="crate_mat"/>
+    </body>
+
+    <!-- Central tensegrity compliance hub -->
+    <body name="hub" pos="0 0 0.95">
+      <freejoint/>
+      <geom name="hub_geom" type="sphere" size="0.085" mass="0.6" material="hub_mat"/>
+      <site name="s_hub" pos="0 0 0" size="0.02"/>
+    </body>
+
+    <!-- 12 perimeter soft-robot nodes (radius = 0.62 m in X-Z plane) -->
+    <body name="node_0"  pos=" 0.620  0.000 0.950"><freejoint/><geom size="0.055" mass="0.18"/><site name="s0"/></body>
+    <body name="node_1"  pos=" 0.537  0.000 1.260"><freejoint/><geom size="0.055" mass="0.18"/><site name="s1"/></body>
+    <body name="node_2"  pos=" 0.310  0.000 1.487"><freejoint/><geom size="0.055" mass="0.18"/><site name="s2"/></body>
+    <body name="node_3"  pos=" 0.000  0.000 1.570"><freejoint/><geom size="0.055" mass="0.18"/><site name="s3"/></body>
+    <body name="node_4"  pos="-0.310  0.000 1.487"><freejoint/><geom size="0.055" mass="0.18"/><site name="s4"/></body>
+    <body name="node_5"  pos="-0.537  0.000 1.260"><freejoint/><geom size="0.055" mass="0.18"/><site name="s5"/></body>
+    <body name="node_6"  pos="-0.620  0.000 0.950"><freejoint/><geom size="0.055" mass="0.18"/><site name="s6"/></body>
+    <body name="node_7"  pos="-0.537  0.000 0.640"><freejoint/><geom size="0.055" mass="0.18"/><site name="s7"/></body>
+    <body name="node_8"  pos="-0.310  0.000 0.413"><freejoint/><geom size="0.055" mass="0.18"/><site name="s8"/></body>
+    <body name="node_9"  pos=" 0.000  0.000 0.330"><freejoint/><geom size="0.055" mass="0.18"/><site name="s9"/></body>
+    <body name="node_10" pos=" 0.310  0.000 0.413"><freejoint/><geom size="0.055" mass="0.18"/><site name="s10"/></body>
+    <body name="node_11" pos=" 0.537  0.000 0.640"><freejoint/><geom size="0.055" mass="0.18"/><site name="s11"/></body>
+  </worldbody>
+
+  <tendon>
+    <!-- Perimeter muscle ring tendons -->
+    <spatial name="perim_0"  stiffness="240" damping="10" springlength="0.321"><site site="s0"/><site site="s1"/></spatial>
+    <spatial name="perim_1"  stiffness="240" damping="10" springlength="0.321"><site site="s1"/><site site="s2"/></spatial>
+    <spatial name="perim_2"  stiffness="240" damping="10" springlength="0.321"><site site="s2"/><site site="s3"/></spatial>
+    <spatial name="perim_3"  stiffness="240" damping="10" springlength="0.321"><site site="s3"/><site site="s4"/></spatial>
+    <spatial name="perim_4"  stiffness="240" damping="10" springlength="0.321"><site site="s4"/><site site="s5"/></spatial>
+    <spatial name="perim_5"  stiffness="240" damping="10" springlength="0.321"><site site="s5"/><site site="s6"/></spatial>
+    <spatial name="perim_6"  stiffness="240" damping="10" springlength="0.321"><site site="s6"/><site site="s7"/></spatial>
+    <spatial name="perim_7"  stiffness="240" damping="10" springlength="0.321"><site site="s7"/><site site="s8"/></spatial>
+    <spatial name="perim_8"  stiffness="240" damping="10" springlength="0.321"><site site="s8"/><site site="s9"/></spatial>
+    <spatial name="perim_9"  stiffness="240" damping="10" springlength="0.321"><site site="s9"/><site site="s10"/></spatial>
+    <spatial name="perim_10" stiffness="240" damping="10" springlength="0.321"><site site="s10"/><site site="s11"/></spatial>
+    <spatial name="perim_11" stiffness="240" damping="10" springlength="0.321"><site site="s11"/><site site="s0"/></spatial>
+
+    <!-- Radial tensegrity hub spokes -->
+    <spatial name="spoke_0"  stiffness="110" damping="6" springlength="0.620" rgba="0.22 0.74 0.97 0.45"><site site="s_hub"/><site site="s0"/></spatial>
+    <spatial name="spoke_1"  stiffness="110" damping="6" springlength="0.620" rgba="0.22 0.74 0.97 0.45"><site site="s_hub"/><site site="s1"/></spatial>
+    <spatial name="spoke_2"  stiffness="110" damping="6" springlength="0.620" rgba="0.22 0.74 0.97 0.45"><site site="s_hub"/><site site="s2"/></spatial>
+    <spatial name="spoke_3"  stiffness="110" damping="6" springlength="0.620" rgba="0.22 0.74 0.97 0.45"><site site="s_hub"/><site site="s3"/></spatial>
+    <spatial name="spoke_4"  stiffness="110" damping="6" springlength="0.620" rgba="0.22 0.74 0.97 0.45"><site site="s_hub"/><site site="s4"/></spatial>
+    <spatial name="spoke_5"  stiffness="110" damping="6" springlength="0.620" rgba="0.22 0.74 0.97 0.45"><site site="s_hub"/><site site="s5"/></spatial>
+    <spatial name="spoke_6"  stiffness="110" damping="6" springlength="0.620" rgba="0.22 0.74 0.97 0.45"><site site="s_hub"/><site site="s6"/></spatial>
+    <spatial name="spoke_7"  stiffness="110" damping="6" springlength="0.620" rgba="0.22 0.74 0.97 0.45"><site site="s_hub"/><site site="s7"/></spatial>
+    <spatial name="spoke_8"  stiffness="110" damping="6" springlength="0.620" rgba="0.22 0.74 0.97 0.45"><site site="s_hub"/><site site="s8"/></spatial>
+    <spatial name="spoke_9"  stiffness="110" damping="6" springlength="0.620" rgba="0.22 0.74 0.97 0.45"><site site="s_hub"/><site site="s9"/></spatial>
+    <spatial name="spoke_10" stiffness="110" damping="6" springlength="0.620" rgba="0.22 0.74 0.97 0.45"><site site="s_hub"/><site site="s10"/></spatial>
+    <spatial name="spoke_11" stiffness="110" damping="6" springlength="0.620" rgba="0.22 0.74 0.97 0.45"><site site="s_hub"/><site site="s11"/></spatial>
+  </tendon>
+
+  <actuator>
+    <motor name="act_spoke_0"  tendon="spoke_0"  gear="60"/>
+    <motor name="act_spoke_1"  tendon="spoke_1"  gear="60"/>
+    <motor name="act_spoke_2"  tendon="spoke_2"  gear="60"/>
+    <motor name="act_spoke_3"  tendon="spoke_3"  gear="60"/>
+    <motor name="act_spoke_4"  tendon="spoke_4"  gear="60"/>
+    <motor name="act_spoke_5"  tendon="spoke_5"  gear="60"/>
+    <motor name="act_spoke_6"  tendon="spoke_6"  gear="60"/>
+    <motor name="act_spoke_7"  tendon="spoke_7"  gear="60"/>
+    <motor name="act_spoke_8"  tendon="spoke_8"  gear="60"/>
+    <motor name="act_spoke_9"  tendon="spoke_9"  gear="60"/>
+    <motor name="act_spoke_10" tendon="spoke_10" gear="60"/>
+    <motor name="act_spoke_11" tendon="spoke_11" gear="60"/>
+  </actuator>
+</mujoco>
