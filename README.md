@@ -1,5 +1,10 @@
 # MORPHO-LOOP v2.0
 
+[![Verify MORPHO-LOOP](https://github.com/subratsahu3/morpho-loop/actions/workflows/verify.yml/badge.svg)](https://github.com/subratsahu3/morpho-loop/actions/workflows/verify.yml)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-22d3ee?logo=github)](https://subratsahu3.github.io/morpho-loop/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-34d399.svg)](LICENSE)
+![Tech](https://img.shields.io/badge/Stack-HTML5%20Canvas%20%7C%20Python%20%7C%20ESP32--S3%20%7C%20MuJoCo-38bdf8)
+
 **Zero-Camera, Decentralized, Self-Healing Swarm Tensegrity Soft Robot Simulator**
 
 **Live Site:** https://subratsahu3.github.io/morpho-loop/
