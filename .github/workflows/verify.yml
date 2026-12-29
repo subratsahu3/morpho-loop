@@ -22,7 +22,7 @@ jobs:
       - name: Validate MuJoCo MJCF XML model
         run: |
           python -c "import xml.etree.ElementTree as ET; ET.parse('mujoco/morpho_loop.xml'); print('MJCF XML OK')"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "20"
       - name: Validate simulator JavaScript syntax
