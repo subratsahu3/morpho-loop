@@ -4,3 +4,9 @@ __pycache__/
 *.pyc
 .vscode/
 *.log
+
+# Security & cache hygiene
+.env
+.env.*
+!.env.example
+security-artifacts/
